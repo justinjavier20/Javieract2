@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student CRUD Manager</title>
+</head>
+<body>
+    <h1>Student CRUD Manager</h1>
+
+    <input type="hidden" id="recordIndex" value="-1">
+    <label>ID Number:</label>
+    <input type="text" id="fieldId">
+    <br><br>
+    <label>Full Name:</label>
+    <input type="text" id="fieldName">
+    <br><br>
+    <label>Course/Program:</label>
+    <input type="text" id="fieldCourse">
+    <br><br>
+    <button onclick="handleSave()">Save Record</button>
+    <button onclick="resetForm()">Cancel</button>
+    <hr>
+
+    <h2>Find a Student</h2>
+    <label>Name contains:</label>
+    <input type="text" id="queryName">
+    <button onclick="handleSearch()">Find</button>
+    <button onclick="renderAll()">Reset List</button>
+    <hr>
+
+    <button onclick="handleSort()">Sort A → Z</button>
+    <hr>
+
+    <h2>All Records</h2>
+    <table border="1" cellpadding="10">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Course</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="recordsBody"></tbody>
+    </table>
+    <p id="countLabel">Total Students: 0</p>
+
+    <script>
+        const roster = [];
+
+
+        function nameAlreadyTaken(name, skipIndex) {
+            let found = false;
+            for (let i = 0; i < roster.length; i++) {
+                if (i !== skipIndex && roster[i].name.toLowerCase() === name.toLowerCase()) {
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        function idAlreadyTaken(id, skipIndex) {
+            let found = false;
+            for (let i = 0; i < roster.length; i++) {
+                if (i !== skipIndex && roster[i].id === id) {
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        function locateById(id) {
+            let position = -1;
+            for (let i = 0; i < roster.length; i++) {
+                if (roster[i].id === id) {
+                    position = i;
+                    break;
+                }
+            }
+            return position;
+        }
+
+
+        function handleSave() {
+            const idField = document.getElementById("fieldId");
+            const nameField = document.getElementById("fieldName");
+            const courseField = document.getElementById("fieldCourse");
+            const editIndex = Number(document.getElementById("recordIndex").value);
+
+            const id = idField.value.trim();
+            const name = nameField.value.trim();
+            const course = courseField.value.trim();
+
+            if (!id || !name || !course) {
+                alert("All fields are required before saving.");
+                return;
+            }
+
+            if (idAlreadyTaken(id, editIndex)) {
+                alert("That ID is already in use. Choose a different one.");
+                return;
+            }
+
+            if (nameAlreadyTaken(name, editIndex)) {
+                alert("A student with that name already exists.");
+                return;
+            }
+
+            if (editIndex === -1) {
+                roster[roster.length] = { id, name, course };
+                alert("New student saved.");
+            } else {
+                roster[editIndex] = { id, name, course };
+                alert("Record updated.");
+            }
+
+            resetForm();
+            renderAll();
+        }
+
+        function renderAll() {
+            paintTable(roster);
+        }
+
+        function paintTable(list) {
+            const body = document.getElementById("recordsBody");
+
+            if (list.length === 0) {
+                body.innerHTML = `<tr><td colspan="5">No records to display.</td></tr>`;
+                updateCount();
+                return;
+            }
+
+            let rowsHtml = "";
+            let counter = 1;
+            for (const student of list) {
+                const realIndex = locateById(student.id);
+                rowsHtml += `
+                    <tr>
+                        <td>${counter}</td>
+                        <td>${student.id}</td>
+                        <td>${student.name}</td>
+                        <td>${student.course}</td>
+                        <td>
+                            <button onclick="beginEdit(${realIndex})">Edit</button>
+                            <button onclick="removeRecord(${realIndex})">Delete</button>
+                        </td>
+                    </tr>`;
+                counter++;
+            }
+            body.innerHTML = rowsHtml;
+            updateCount();
+        }
+
+        function updateCount() {
+            document.getElementById("countLabel").innerText = `Total Students: ${roster.length}`;
+        }
+
+        function beginEdit(index) {
+            const student = roster[index];
+            document.getElementById("fieldId").value = student.id;
+            document.getElementById("fieldName").value = student.name;
+            document.getElementById("fieldCourse").value = student.course;
+            document.getElementById("recordIndex").value = index;
+        }
+
+        function removeRecord(index) {
+            const confirmed = confirm("Delete this student record?");
+            if (!confirmed) return;
+
+            for (let position = index; position < roster.length - 1; position++) {
+                roster[position] = roster[position + 1];
+            }
+            roster.length = roster.length - 1;
+            resetForm();
+            renderAll();
+            alert("Record deleted.");
+        }
+
+        function resetForm() {
+            document.getElementById("fieldId").value = "";
+            document.getElementById("fieldName").value = "";
+            document.getElementById("fieldCourse").value = "";
+            document.getElementById("recordIndex").value = "-1";
+        }
+
+
+        function handleSearch() {
+            const keyword = document.getElementById("queryName").value.trim().toLowerCase();
+            if (!keyword) {
+                alert("Type part of a name first.");
+                return;
+            }
+
+            const matches = [];
+            for (let i = 0; i < roster.length; i++) {
+                if (roster[i].name.toLowerCase().indexOf(keyword) !== -1) {
+                    matches[matches.length] = roster[i];
+                }
+            }
+
+            if (matches.length === 0) {
+                alert("No students matched that search.");
+            }
+            paintTable(matches);
+        }
+
+        function handleSort() {
+            let swapped = true;
+            while (swapped) {
+                swapped = false;
+                for (let i = 0; i < roster.length - 1; i++) {
+                    if (roster[i].name.toLowerCase() > roster[i + 1].name.toLowerCase()) {
+                        [roster[i], roster[i + 1]] = [roster[i + 1], roster[i]];
+                        swapped = true;
+                    }
+                }
+            }
+            renderAll();
+        }
+
+        
+        renderAll();
+    </script>
+</body>
+</html>
